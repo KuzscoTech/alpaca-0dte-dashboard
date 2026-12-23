@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alpaca 0DTE Performance Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --live: #059669;
+      --live-soft: rgba(5, 150, 105, 0.12);
+      --paper: #6366f1;
+      --paper-soft: rgba(99, 102, 241, 0.12);
+      --pos: #10b981;
+      --pos-text: #047857;
+      --pos-soft: rgba(16, 185, 129, 0.13);
+      --neg: #ef4444;
+      --neg-text: #b91c1c;
+      --neg-soft: rgba(239, 68, 68, 0.13);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.13);
+      --grid: #e2e8f0;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+      --tooltip-bg: #0f172a;
+      --tooltip-text: #f8fafc;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #090e1a;
+        --surface: #111827;
+        --surface-2: #0f172a;
+        --border: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.16);
+        --live: #34d399;
+        --live-soft: rgba(52, 211, 153, 0.16);
+        --paper: #818cf8;
+        --paper-soft: rgba(129, 140, 248, 0.16);
+        --pos: #34d399;
+        --pos-text: #34d399;
+        --pos-soft: rgba(52, 211, 153, 0.16);
+        --neg: #f87171;
+        --neg-text: #f87171;
+        --neg-soft: rgba(248, 113, 113, 0.16);
+        --amber: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.15);
+        --grid: #1e293b;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.25);
+        --tooltip-bg: #1e293b;
+        --tooltip-text: #f8fafc;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #090e1a;
+      --surface: #111827;
+      --surface-2: #0f172a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --live: #34d399;
+      --live-soft: rgba(52, 211, 153, 0.16);
+      --paper: #818cf8;
+      --paper-soft: rgba(129, 140, 248, 0.16);
+      --pos: #34d399;
+      --pos-text: #34d399;
+      --pos-soft: rgba(52, 211, 153, 0.16);
+      --neg: #f87171;
+      --neg-text: #f87171;
+      --neg-soft: rgba(248, 113, 113, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.15);
+      --grid: #1e293b;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.25);
+      --tooltip-bg: #1e293b;
+      --tooltip-text: #f8fafc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .scope-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Top-level account tabs */
+    .account-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      box-shadow: var(--shadow);
+      gap: 4px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: currentColor;
+      opacity: 0.65;
+    }
+
+    .tab-btn.active[data-tab="live"] {
+      background: var(--live-soft);
+      color: var(--live);
+    }
+
+    .tab-btn.active[data-tab="paper"] {
+      background: var(--paper-soft);
+      color: var(--paper);
+    }
+
+    .tab-btn.active .dot { opacity: 1; }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .theme-btn:hover { background: var(--surface-2); }
+
+    /* Pills strip */
+    .pills-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+
+    .pill strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .pill.live-accent { border-color: color-mix(in srgb, var(--live) 35%, var(--border)); }
+    .pill.paper-accent { border-color: color-mix(in srgb, var(--paper) 35%, var(--border)); }
+
+    /* Cards & grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .charts-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .charts-row-asym {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .charts-row-2, .charts-row-asym { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 540px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .container { padding: 14px 12px 36px; }
+      .brand h1 { font-size: 19px; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 6px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge.pos { background: var(--pos-soft); color: var(--pos-text); }
+    .badge.neg { background: var(--neg-soft); color: var(--neg-text); }
+    .badge.neutral { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+    .badge.amber { background: var(--amber-soft); color: var(--amber); }
+
+    .pos-text { color: var(--pos-text); }
+    .neg-text { color: var(--neg-text); }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 750;
+      letter-spacing: -0.01em;
+    }
+
+    .card-desc {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    /* SVG charts */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .chart-note {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .chart-empty {
+      padding: 40px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -115%);
+      background: var(--tooltip-bg);
+      color: var(--tooltip-text);
+      padding: 8px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.4;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      max-width: 280px;
+      transition: opacity 0.1s ease;
+    }
+
+    #tooltip.show { opacity: 1; }
+    #tooltip .tt-title { font-weight: 750; margin-bottom: 2px; }
+    #tooltip .tt-row { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+    #tooltip .tt-muted { opacity: 0.78; font-size: 11px; margin-top: 3px; }
+
+    /* Breakdown stats */
+    .wl-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin: 8px 0 14px;
+    }
+
+    .wl-seg-win { background: var(--pos); height: 100%; }
+    .wl-seg-loss { background: var(--neg); height: 100%; }
+
+    .stat-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .stat-box-val {
+      font-size: 15px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Ledger */
+    .ledger-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .ledger-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input, .select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+    }
+
+    .filter-pills {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+      font-size: 13px;
+    }
+
+    thead th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th.num, tbody td.num { text-align: right; }
+
+    tbody td {
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-2); }
+
+    .sym-main { font-weight: 700; }
+    .sym-code { font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .footer {
+      margin-top: 22px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <h1>Alpaca 0DTE Dashboard</h1>
+          <span class="scope-badge" id="scopeBadge">Live 0DTE · Week of Dec 21</span>
+        </div>
+        <div class="subtitle" id="updatedSub">Loading data…</div>
+      </div>
+
+      <div class="controls">
+        <div class="account-tabs" role="tablist" aria-label="Account selector">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="live" id="tabLive">
+            <span class="dot"></span>Live 0DTE
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="paper" id="tabPaper">
+            <span class="dot"></span>Paper 0DTE
+          </button>
+        </div>
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle color theme">
+          <span id="themeIcon">◐</span>
+          <span id="themeLabel">Theme</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="pills-bar" id="pillsBar"></section>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="charts-row-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Cumulative Trading P&amp;L Curve</h2>
+            <p class="card-desc" id="cumDesc">Deposit-adjusted daily trading performance since Dec 21</p>
+          </div>
+          <span class="badge neutral tabular" id="cumBadge">Week</span>
+        </div>
+        <div class="chart-wrap" id="cumChart"></div>
+        <div class="chart-note" id="cumNote"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Daily Realized 0DTE P&amp;L</h2>
+            <p class="card-desc">Closed same-day options P&amp;L by trading session</p>
+          </div>
+          <span class="badge neutral tabular" id="dailyRealizedBadge">$0</span>
+        </div>
+        <div class="chart-wrap" id="dailyChart"></div>
+        <div class="chart-note" id="dailyNote"></div>
+      </div>
+    </section>
+
+    <section class="charts-row-asym">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Ranked 0DTE Trades Waterfall</h2>
+            <p class="card-desc">Closed 0DTE trades sorted from largest winner to largest loser</p>
+          </div>
+          <div class="seg-toggle" role="group" aria-label="Waterfall metric">
+            <button class="seg-btn active" type="button" data-wf="usd" id="wfUsd">$</button>
+            <button class="seg-btn" type="button" data-wf="pct" id="wfPct">%</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="waterfallChart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Win/Loss &amp; Payoff Breakdown</h2>
+            <p class="card-desc">Closed 0DTE distribution since Dec 21</p>
+          </div>
+          <span class="badge neutral tabular" id="pfBadge">PF —</span>
+        </div>
+        <div id="breakdownBody"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="ledger-toolbar">
+        <div>
+          <h2 class="card-title">0DTE Trade Ledger</h2>
+          <p class="card-desc" id="ledgerSub">0 trades shown</p>
+        </div>
+        <div class="ledger-controls">
+          <input class="input" type="search" id="searchInput" placeholder="Search ticker or contract…" />
+          <div class="filter-pills" role="group" aria-label="Filter trades">
+            <button class="filter-btn active" type="button" data-filter="all">All</button>
+            <button class="filter-btn" type="button" data-filter="win">Wins</button>
+            <button class="filter-btn" type="button" data-filter="loss">Losses</button>
+            <button class="filter-btn" type="button" data-filter="open">Open</button>
+          </div>
+          <select class="select" id="sortSelect" aria-label="Sort trades">
+            <option value="newest">Newest</option>
+            <option value="best_usd">Best P&amp;L ($)</option>
+            <option value="worst_usd">Worst P&amp;L ($)</option>
+            <option value="best_pct">Best Return (%)</option>
+            <option value="worst_pct">Worst Return (%)</option>
+            <option value="largest">Largest Cost ($)</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Contract</th>
+              <th>Status</th>
+              <th class="num">Qty</th>
+              <th class="num">Cost</th>
+              <th class="num">Proceeds / MV</th>
+              <th class="num">P&amp;L ($)</th>
+              <th class="num">Return (%)</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div>100% 0DTE SPY/QQQ options · Starting Monday, Dec 21, 2026 · Separate Live &amp; Paper tracking</div>
+      <div id="footerUpdated">Auto-updated after market close (ET)</div>
+    </footer>
+  </div>
+
+  <div id="tooltip" role="tooltip"></div>
+
+  <script>
+    // === BEGIN DASHBOARD_DATA ===
+    const DASHBOARD_DATA = {"startDate":"2026-12-21","updatedDate":"2026-12-23","updatedAtEt":"2026-12-23 18:37 ET","live":{"label":"Live 0DTE","startEquity":1000.0,"fundedCapital":2000.0,"deposits":{"2026-12-22":1000.0},"equity":2161.61,"cash":2161.61,"settledBp":2161.61,"dayPl":235.74,"tradingDayPl":235.74,"dailyLog":[{"full":"2026-12-21","date":"Dec 21","eq":921.92,"dayPl":-78.08,"deposit":0.0,"tradingDayPl":-78.08,"cumPnl":-78.08,"dte0Realized":-78.0,"tradeCount":1,"note":"SPY Dec21 $729P -$78 (-30.5%)"},{"full":"2026-12-22","date":"Dec 22","eq":1925.87,"dayPl":1003.95,"deposit":1000.0,"tradingDayPl":3.95,"cumPnl":-74.13,"dte0Realized":4.0,"tradeCount":1,"note":"SPY Dec22 $724P +$4 (+10.0%) \u00b7 Deposit +$1,000 excluded from trading P&L"},{"full":"2026-12-23","date":"Dec 23","eq":2161.61,"dayPl":235.74,"deposit":0.0,"tradingDayPl":235.74,"cumPnl":161.61,"dte0Realized":236.0,"tradeCount":1,"note":"QQQ Dec23 $674C +$236 (+49.2%)"}],"closedTrades":[{"sym":"SPY261221P00729000","label":"SPY Dec21 $729P","cat":"0dte","status":"closed","open_d":"2026-12-21","close_d":"2026-12-21","qty":2,"buy":256.0,"sell":178.0,"pnl":-78.0,"pct":-30.47},{"sym":"SPY261222P00724000","label":"SPY Dec22 $724P","cat":"0dte","status":"closed","open_d":"2026-12-22","close_d":"2026-12-22","qty":1,"buy":40.0,"sell":44.0,"pnl":4.0,"pct":10.0},{"sym":"QQQ261223C00674000","label":"QQQ Dec23 $674C","cat":"0dte","status":"closed","open_d":"2026-12-23","close_d":"2026-12-23","qty":8,"buy":480.0,"sell":716.0,"pnl":236.0,"pct":49.17}],"openPositions":[]},"paper":{"label":"Paper 0DTE","startEquity":114993.52,"fundedCapital":114993.52,"deposits":{},"equity":108605.45,"cash":108605.45,"settledBp":104746.19,"dayPl":7718.51,"tradingDayPl":7718.51,"dailyLog":[{"full":"2026-12-21","date":"Dec 21","eq":107747.82,"dayPl":-7245.7,"deposit":0.0,"tradingDayPl":-7245.7,"cumPnl":-7245.7,"dte0Realized":-7238.0,"tradeCount":1,"note":"QQQ Dec21 $673P -$7,238 (-29.4%)"},{"full":"2026-12-22","date":"Dec 22","eq":100893.31,"dayPl":-6849.0,"deposit":0.0,"tradingDayPl":-6849.0,"cumPnl":-14094.7,"dte0Realized":-6840.0,"tradeCount":1,"note":"SPY Dec22 $726P -$6,840 (-29.0%)"},{"full":"2026-12-23","date":"Dec 23","eq":108605.45,"dayPl":7718.51,"deposit":0.0,"tradingDayPl":7718.51,"cumPnl":-6376.19,"dte0Realized":7740.0,"tradeCount":1,"note":"QQQ Dec23 $675C +$7,740 (+34.6%)"}],"closedTrades":[{"sym":"QQQ261221P00673000","label":"QQQ Dec21 $673P","cat":"0dte","status":"closed","open_d":"2026-12-21","close_d":"2026-12-21","qty":154,"buy":24640.0,"sell":17402.0,"pnl":-7238.0,"pct":-29.38},{"sym":"SPY261222P00726000","label":"SPY Dec22 $726P","cat":"0dte","status":"closed","open_d":"2026-12-22","close_d":"2026-12-22","qty":180,"buy":23580.0,"sell":16740.0,"pnl":-6840.0,"pct":-29.01},{"sym":"QQQ261223C00675000","label":"QQQ Dec23 $675C","cat":"0dte","status":"closed","open_d":"2026-12-23","close_d":"2026-12-23","qty":430,"buy":22360.0,"sell":30100.0,"pnl":7740.0,"pct":34.62}],"openPositions":[]}};
+    // === END DASHBOARD_DATA ===
+
+    (function () {
+      const state = {
+        tab: location.hash === "#paper" ? "paper" : "live",
+        wfMode: "usd",
+        filter: "all",
+        search: "",
+        sort: "newest",
+      };
+
+      const el = (id) => document.getElementById(id);
+      const tooltip = el("tooltip");
+
+      function fmtMoney(v, signed = false) {
+        const n = Number(v || 0);
+        const abs = Math.abs(n).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+        if (signed) return (n >= 0 ? "+$" : "-$") + abs;
+        return (n < 0 ? "-$" : "$") + abs;
+      }
+
+      function fmtMoneyShort(v, signed = false) {
+        const n = Number(v || 0);
+        const abs = Math.abs(n);
+        let txt;
+        if (abs >= 10000) txt = (abs / 1000).toFixed(1) + "k";
+        else if (abs >= 1000) txt = (abs / 1000).toFixed(2).replace(/\.?0+$/, "") + "k";
+        else txt = abs.toFixed(abs % 1 === 0 ? 0 : 0);
+        if (signed) return (n >= 0 ? "+$" : "-$") + txt;
+        return (n < 0 ? "-$" : "$") + txt;
+      }
+
+      function fmtPct(v, signed = true) {
+        const n = Number(v || 0);
+        const sign = signed && n >= 0 ? "+" : "";
+        return sign + n.toFixed(1) + "%";
+      }
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtDateLabel(iso) {
+        if (!iso || iso === "OPEN") return iso || "—";
+        const [y, m, d] = iso.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      }
+
+      function showTip(evt, html) {
+        tooltip.innerHTML = html;
+        tooltip.classList.add("show");
+        const x = Math.min(window.innerWidth - 150, Math.max(150, evt.clientX));
+        const y = Math.max(85, evt.clientY - 12);
+        tooltip.style.left = x + "px";
+        tooltip.style.top = y + "px";
+      }
+
+      function hideTip() {
+        tooltip.classList.remove("show");
+      }
+
+      function applyTheme(theme) {
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.setAttribute("data-theme", theme);
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+        }
+        const effective =
+          theme ||
+          (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light");
+        el("themeIcon").textContent = effective === "dark" ? "☾" : "☀";
+        el("themeLabel").textContent = effective === "dark" ? "Dark" : "Light";
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("alpaca_0dte_theme");
+        } catch (_) {}
+        applyTheme(saved);
+
+        el("themeToggle").addEventListener("click", () => {
+          const cur =
+            document.documentElement.getAttribute("data-theme") ||
+            (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light");
+          const next = cur === "dark" ? "light" : "dark";
+          try {
+            localStorage.setItem("alpaca_0dte_theme", next);
+          } catch (_) {}
+          applyTheme(next);
+        });
+
+        window.addEventListener("themechange", (e) => {
+          const t = e && e.detail && e.detail.theme;
+          if (t === "light" || t === "dark") applyTheme(t);
+        });
+
+        if (window.matchMedia) {
+          window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+            if (!document.documentElement.getAttribute("data-theme")) applyTheme(null);
+          });
+        }
+      }
+
+      function computeStats(closed) {
+        const wins = closed.filter((t) => t.pnl >= 0);
+        const losses = closed.filter((t) => t.pnl < 0);
+        const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
+        const grossLoss = losses.reduce((s, t) => s + t.pnl, 0);
+        const net = grossWin + grossLoss;
+        const winRate = closed.length ? (wins.length / closed.length) * 100 : 0;
+        const pf = grossLoss < 0 ? grossWin / Math.abs(grossLoss) : grossWin > 0 ? Infinity : 0;
+        const avgWin = wins.length ? grossWin / wins.length : 0;
+        const avgLoss = losses.length ? grossLoss / losses.length : 0;
+        const payoff = avgLoss < 0 ? avgWin / Math.abs(avgLoss) : avgWin > 0 ? Infinity : 0;
+        const best = closed.length ? closed.reduce((a, b) => (b.pnl > a.pnl ? b : a)) : null;
+        const worst = closed.length ? closed.reduce((a, b) => (b.pnl < a.pnl ? b : a)) : null;
+        return { wins, losses, grossWin, grossLoss, net, winRate, pf, avgWin, avgLoss, payoff, best, worst };
+      }
+
+      function renderPills(acct, isLive) {
+        const accentCls = isLive ? "live-accent" : "paper-accent";
+        const capitalLabel = isLive ? "Funded Capital" : "Week Baseline";
+        const depEntries = Object.entries(acct.deposits || {});
+        const depPill = depEntries.length
+          ? `<div class="pill"><span>Deposits</span><strong class="tabular">${depEntries
+              .map(([d, a]) => `${fmtMoneyShort(a, true)} (${fmtDateLabel(d)})`)
+              .join(", ")}</strong></div>`
+          : "";
+        el("pillsBar").innerHTML = `
+          <div class="pill ${accentCls}"><span>Week Start</span><strong>${fmtDateLabel(DASHBOARD_DATA.startDate)}, 2026</strong></div>
+          <div class="pill"><span>${capitalLabel}</span><strong class="tabular">${fmtMoney(acct.fundedCapital)}</strong></div>
+          <div class="pill"><span>Settled BP</span><strong class="tabular">${fmtMoney(acct.settledBp)}</strong></div>
+          <div class="pill"><span>Cash</span><strong class="tabular">${fmtMoney(acct.cash)}</strong></div>
+          <div class="pill ${accentCls}"><span>Current Equity</span><strong class="tabular">${fmtMoney(acct.equity)}</strong></div>
+          ${depPill}
+        `;
+      }
+
+      function renderKpis(acct, stats, isLive) {
+        const weekPl = acct.equity - acct.fundedCapital;
+        const weekPct = acct.fundedCapital > 0 ? (weekPl / acct.fundedCapital) * 100 : 0;
+        const dayPl = acct.tradingDayPl != null ? acct.tradingDayPl : acct.dayPl;
+        const openVal = acct.openPositions.reduce((s, p) => s + Number(p.sell || 0), 0);
+        const openPct = acct.equity > 0 ? (openVal / acct.equity) * 100 : 0;
+        const pfTxt = stats.pf === Infinity ? "∞" : stats.pf.toFixed(2);
+        const payoffTxt = stats.payoff === Infinity ? "∞" : stats.payoff.toFixed(2) + "x";
+        const hasDepositToday = acct.tradingDayPl != null && Math.abs(acct.dayPl - acct.tradingDayPl) > 0.01;
+
+        el("kpiGrid").innerHTML = `
+          <div class="card">
+            <div class="kpi-label">
+              <span>Current Equity</span>
+              <span class="badge ${dayPl >= 0 ? "pos" : "neg"} tabular">Today ${fmtMoney(dayPl, true)}</span>
+            </div>
+            <div class="kpi-value tabular">${fmtMoney(acct.equity)}</div>
+            <div class="kpi-sub">
+              <span>${isLive ? "Real-money account" : "Paper simulation"}</span>
+              ${hasDepositToday ? `<span class="badge amber">Deposit adj.</span>` : ""}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="kpi-label">
+              <span>Week Trading P&amp;L</span>
+              <span class="badge ${weekPl >= 0 ? "pos" : "neg"} tabular">${fmtPct(weekPct)}</span>
+            </div>
+            <div class="kpi-value tabular ${weekPl >= 0 ? "pos-text" : "neg-text"}">${fmtMoney(weekPl, true)}</div>
+            <div class="kpi-sub tabular">
+              <span>Realized 0DTE: <strong class="${stats.net >= 0 ? "pos-text" : "neg-text"}">${fmtMoney(stats.net, true)}</strong></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="kpi-label">
+              <span>Win Rate &amp; Profit Factor</span>
+              <span class="badge neutral tabular">${acct.closedTrades.length} Closed</span>
+            </div>
+            <div class="kpi-value tabular">${acct.closedTrades.length ? stats.winRate.toFixed(0) + "%" : "—"}</div>
+            <div class="kpi-sub tabular">
+              <span><strong>${stats.wins.length}W / ${stats.losses.length}L</strong></span>
+              <span>·</span>
+              <span>PF <strong>${acct.closedTrades.length ? pfTxt : "—"}</strong></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="kpi-label">
+              <span>Exposure &amp; Avg Payoff</span>
+              <span class="badge ${acct.openPositions.length ? "amber" : "pos"}">${acct.openPositions.length ? acct.openPositions.length + " Open" : "100% Cash"}</span>
+            </div>
+            <div class="kpi-value tabular">${acct.openPositions.length ? fmtPct(openPct, false) : "0%"}</div>
+            <div class="kpi-sub tabular">
+              <span>Avg W/L: <strong class="pos-text">${fmtMoneyShort(stats.avgWin, true)}</strong> / <strong class="neg-text">${fmtMoneyShort(stats.avgLoss, true)}</strong></span>
+              <span>(${payoffTxt})</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderCumChart(acct, isLive) {
+        const log = acct.dailyLog || [];
+        const wrap = el("cumChart");
+        const weekFinal = log.length ? log[log.length - 1].cumPnl : 0;
+        el("cumBadge").textContent = fmtMoney(weekFinal, true);
+        el("cumBadge").className = "badge tabular " + (weekFinal >= 0 ? "pos" : "neg");
+
+        const depEntries = Object.entries(acct.deposits || {});
+        if (depEntries.length) {
+          el("cumNote").textContent =
+            "Deposits excluded from trading P&L: " +
+            depEntries.map(([d, a]) => `${fmtMoney(a, true)} on ${fmtDateLabel(d)}`).join(", ") +
+            ". Hover points for closing equity and daily breakdown.";
+        } else {
+          el("cumNote").textContent = `Baseline: ${fmtMoney(acct.startEquity)} at start of week (${fmtDateLabel(DASHBOARD_DATA.startDate)}). Hover points for details.`;
+        }
+
+        if (!log.length) {
+          wrap.innerHTML = `<div class="chart-empty">No daily sessions recorded yet.</div>`;
+          return;
+        }
+
+        const points = [
+          {
+            date: "Start",
+            full: DASHBOARD_DATA.startDate,
+            eq: acct.startEquity,
+            tradingDayPl: 0,
+            cumPnl: 0,
+            deposit: 0,
+            note: "Start-of-week baseline",
+          },
+          ...log,
+        ];
+
+        const W = 520;
+        const H = 225;
+        const padL = 56;
+        const padR = 18;
+        const padT = 18;
+        const padB = 30;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const vals = points.map((p) => p.cumPnl);
+        let minV = Math.min(0, ...vals);
+        let maxV = Math.max(0, ...vals);
+        const span = maxV - minV || 100;
+        minV -= span * 0.14;
+        maxV += span * 0.14;
+
+        const xAt = (i) => padL + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+        const yAt = (v) => padT + ((maxV - v) / (maxV - minV)) * plotH;
+        const yZero = yAt(0);
+        const lineColor = weekFinal >= 0 ? "var(--pos)" : "var(--neg)";
+        const gradId = isLive ? "cumGradLive" : "cumGradPaper";
+
+        const ticks = 4;
+        let gridSvg = "";
+        for (let i = 0; i <= ticks; i++) {
+          const val = minV + ((maxV - minV) * i) / ticks;
+          const y = yAt(val);
+          gridSvg += `
+            <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--grid)" stroke-width="1" />
+            <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--muted)" class="tabular">${fmtMoneyShort(val, true)}</text>
+          `;
+        }
+
+        const zeroLine = `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 4" opacity="0.65" />`;
+
+        const pathD = points.map((p, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(p.cumPnl).toFixed(1)}`).join(" ");
+        const areaD = `${pathD} L${xAt(points.length - 1).toFixed(1)},${yZero.toFixed(1)} L${xAt(0).toFixed(1)},${yZero.toFixed(1)} Z`;
+
+        const dotsSvg = points
+          .map((p, i) => {
+            const x = xAt(i);
+            const y = yAt(p.cumPnl);
+            const hasDep = p.deposit > 0;
+            return `
+              <text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(p.date)}</text>
+              ${hasDep ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="none" stroke="var(--amber)" stroke-width="2" />` : ""}
+              <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${lineColor}" stroke="var(--surface)" stroke-width="2" />
+              <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="transparent" class="cum-hit" data-idx="${i}" style="cursor:pointer" />
+            `;
+          })
+          .join("");
+
+        wrap.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-label="Cumulative Trading P&L Chart">
+            <defs>
+              <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            ${gridSvg}
+            ${zeroLine}
+            <path d="${areaD}" fill="url(#${gradId})" />
+            <path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+            ${dotsSvg}
+          </svg>
+        `;
+
+        wrap.querySelectorAll(".cum-hit").forEach((node) => {
+          const p = points[Number(node.getAttribute("data-idx"))];
+          node.addEventListener("mousemove", (evt) => {
+            showTip(
+              evt,
+              `
+                <div class="tt-title">${esc(p.date === "Start" ? "Week Start" : fmtDateLabel(p.full))}</div>
+                <div class="tt-row"><span>Cumulative P&amp;L</span><strong>${fmtMoney(p.cumPnl, true)}</strong></div>
+                <div class="tt-row"><span>Day Trading P&amp;L</span><strong>${fmtMoney(p.tradingDayPl, true)}</strong></div>
+                <div class="tt-row"><span>Closing Equity</span><strong>${fmtMoney(p.eq)}</strong></div>
+                ${p.deposit > 0 ? `<div class="tt-row"><span>Deposit (excluded)</span><strong>${fmtMoney(p.deposit, true)}</strong></div>` : ""}
+                ${p.note ? `<div class="tt-muted">${esc(p.note)}</div>` : ""}
+              `
+            );
+          });
+          node.addEventListener("mouseleave", hideTip);
+        });
+      }
+
+      function renderDailyChart(acct) {
+        const log = acct.dailyLog || [];
+        const wrap = el("dailyChart");
+        const total = log.reduce((s, r) => s + Number(r.dte0Realized || 0), 0);
+        const totalTrades = log.reduce((s, r) => s + Number(r.tradeCount || 0), 0);
+        el("dailyRealizedBadge").textContent = fmtMoney(total, true);
+        el("dailyRealizedBadge").className = "badge tabular " + (total >= 0 ? "pos" : "neg");
+        el("dailyNote").textContent = `${totalTrades} closed 0DTE trade${totalTrades === 1 ? "" : "s"} across ${log.length} session${log.length === 1 ? "" : "s"} since ${fmtDateLabel(DASHBOARD_DATA.startDate)}.`;
+
+        if (!log.length) {
+          wrap.innerHTML = `<div class="chart-empty">No closed 0DTE sessions yet.</div>`;
+          return;
+        }
+
+        const W = 520;
+        const H = 225;
+        const padL = 56;
+        const padR = 18;
+        const padT = 22;
+        const padB = 30;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const vals = log.map((r) => r.dte0Realized);
+        let minV = Math.min(0, ...vals);
+        let maxV = Math.max(0, ...vals);
+        const span = maxV - minV || 100;
+        minV -= span * 0.16;
+        maxV += span * 0.16;
+
+        const yAt = (v) => padT + ((maxV - v) / (maxV - minV)) * plotH;
+        const yZero = yAt(0);
+        const slotW = plotW / log.length;
+        const barW = Math.min(68, Math.max(22, slotW * 0.52));
+
+        let gridSvg = "";
+        for (let i = 0; i <= 4; i++) {
+          const val = minV + ((maxV - minV) * i) / 4;
+          const y = yAt(val);
+          gridSvg += `
+            <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--grid)" stroke-width="1" />
+            <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--muted)" class="tabular">${fmtMoneyShort(val, true)}</text>
+          `;
+        }
+
+        const zeroLine = `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="var(--muted)" stroke-width="1" />`;
+
+        const barsSvg = log
+          .map((r, i) => {
+            const cx = padL + slotW * i + slotW / 2;
+            const v = r.dte0Realized;
+            const yVal = yAt(v);
+            const y = Math.min(yVal, yZero);
+            const h = Math.max(2, Math.abs(yVal - yZero));
+            const color = v >= 0 ? "var(--pos)" : "var(--neg)";
+            const lblY = v >= 0 ? y - 6 : y + h + 13;
+            return `
+              <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${color}" opacity="0.9" class="day-hit" data-idx="${i}" style="cursor:pointer" />
+              <text x="${cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${v >= 0 ? "var(--pos-text)" : "var(--neg-text)"}" class="tabular">${fmtMoneyShort(v, true)}</text>
+              <text x="${cx.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(r.date)}</text>
+            `;
+          })
+          .join("");
+
+        wrap.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-label="Daily Realized 0DTE P&L Chart">
+            ${gridSvg}
+            ${zeroLine}
+            ${barsSvg}
+          </svg>
+        `;
+
+        wrap.querySelectorAll(".day-hit").forEach((node) => {
+          const r = log[Number(node.getAttribute("data-idx"))];
+          node.addEventListener("mousemove", (evt) => {
+            showTip(
+              evt,
+              `
+                <div class="tt-title">${esc(fmtDateLabel(r.full))}</div>
+                <div class="tt-row"><span>0DTE Realized</span><strong>${fmtMoney(r.dte0Realized, true)}</strong></div>
+                <div class="tt-row"><span>Day Trading P&amp;L</span><strong>${fmtMoney(r.tradingDayPl, true)}</strong></div>
+                <div class="tt-row"><span>Closed Trades</span><strong>${r.tradeCount}</strong></div>
+                ${r.note ? `<div class="tt-muted">${esc(r.note)}</div>` : ""}
+              `
+            );
+          });
+          node.addEventListener("mouseleave", hideTip);
+        });
+      }
+
+      function renderWaterfall(acct) {
+        const wrap = el("waterfallChart");
+        const trades = [...(acct.closedTrades || [])];
+        if (!trades.length) {
+          wrap.innerHTML = `<div class="chart-empty">No closed 0DTE trades yet this week.</div>`;
+          return;
+        }
+        const key = state.wfMode === "pct" ? "pct" : "pnl";
+        trades.sort((a, b) => b[key] - a[key]);
+
+        const W = 560;
+        const rowH = 38;
+        const padL = 138;
+        const padR = 72;
+        const padT = 18;
+        const padB = 18;
+        const H = Math.max(150, padT + padB + trades.length * rowH);
+        const plotW = W - padL - padR;
+
+        const vals = trades.map((t) => Number(t[key] || 0));
+        const maxAbs = Math.max(...vals.map((v) => Math.abs(v)), state.wfMode === "pct" ? 10 : 50);
+        const xAt = (v) => padL + ((v + maxAbs) / (2 * maxAbs)) * plotW;
+        const xZero = xAt(0);
+
+        const rowsSvg = trades
+          .map((t, i) => {
+            const v = Number(t[key] || 0);
+            const yMid = padT + i * rowH + rowH / 2;
+            const barH = 20;
+            const xVal = xAt(v);
+            const x = Math.min(xVal, xZero);
+            const w = Math.max(3, Math.abs(xVal - xZero));
+            const color = v >= 0 ? "var(--pos)" : "var(--neg)";
+            const valLabel = state.wfMode === "pct" ? fmtPct(v) : fmtMoneyShort(v, true);
+            const tx = v >= 0 ? x + w + 6 : x - 6;
+            const anchor = v >= 0 ? "start" : "end";
+            return `
+              <text x="${padL - 10}" y="${(yMid + 4).toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="650" fill="var(--text)">${esc(t.label)}</text>
+              <rect x="${x.toFixed(1)}" y="${(yMid - barH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${color}" opacity="0.9" class="wf-hit" data-idx="${i}" style="cursor:pointer" />
+              <text x="${tx.toFixed(1)}" y="${(yMid + 4).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="${v >= 0 ? "var(--pos-text)" : "var(--neg-text)"}" class="tabular">${valLabel}</text>
+            `;
+          })
+          .join("");
+
+        wrap.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-label="Ranked 0DTE Trades Waterfall">
+            <line x1="${xZero.toFixed(1)}" y1="${padT - 6}" x2="${xZero.toFixed(1)}" y2="${H - padB + 6}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+            ${rowsSvg}
+          </svg>
+        `;
+
+        wrap.querySelectorAll(".wf-hit").forEach((node) => {
+          const t = trades[Number(node.getAttribute("data-idx"))];
+          node.addEventListener("mousemove", (evt) => {
+            showTip(
+              evt,
+              `
+                <div class="tt-title">${esc(t.label)}</div>
+                <div class="tt-row"><span>Date</span><strong>${esc(fmtDateLabel(t.close_d))}</strong></div>
+                <div class="tt-row"><span>Contracts</span><strong>${t.qty}x</strong></div>
+                <div class="tt-row"><span>Cost → Proceeds</span><strong>${fmtMoneyShort(t.buy)} → ${fmtMoneyShort(t.sell)}</strong></div>
+                <div class="tt-row"><span>P&amp;L</span><strong>${fmtMoney(t.pnl, true)} (${fmtPct(t.pct)})</strong></div>
+              `
+            );
+          });
+          node.addEventListener("mouseleave", hideTip);
+        });
+      }
+
+      function renderBreakdown(acct, stats) {
+        const total = acct.closedTrades.length;
+        const pfTxt = total ? (stats.pf === Infinity ? "∞" : stats.pf.toFixed(2)) : "—";
+        el("pfBadge").textContent = "PF " + pfTxt;
+        el("pfBadge").className =
+          "badge tabular " + (!total ? "neutral" : stats.pf >= 1 ? "pos" : "neg");
+
+        if (!total) {
+          el("breakdownBody").innerHTML = `<div class="chart-empty">No closed 0DTE trades to analyze yet.</div>`;
+          return;
+        }
+
+        const winW = (stats.wins.length / total) * 100;
+        const lossW = 100 - winW;
+        const payoffTxt = stats.payoff === Infinity ? "∞" : stats.payoff.toFixed(2) + "x";
+
+        el("breakdownBody").innerHTML = `
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700" class="tabular">
+            <span class="pos-text">${stats.wins.length} Wins (${winW.toFixed(0)}%)</span>
+            <span class="neg-text">${stats.losses.length} Losses (${lossW.toFixed(0)}%)</span>
+          </div>
+          <div class="wl-bar">
+            <div class="wl-seg-win" style="width:${winW.toFixed(1)}%"></div>
+            <div class="wl-seg-loss" style="width:${lossW.toFixed(1)}%"></div>
+          </div>
+          <div class="stat-list">
+            <div class="stat-box">
+              <div class="stat-box-label">Gross Wins</div>
+              <div class="stat-box-val pos-text">${fmtMoney(stats.grossWin, true)}</div>
+              <div class="stat-box-sub">${stats.wins.length} winning trade${stats.wins.length === 1 ? "" : "s"}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-box-label">Gross Losses</div>
+              <div class="stat-box-val neg-text">${fmtMoney(stats.grossLoss, true)}</div>
+              <div class="stat-box-sub">${stats.losses.length} losing trade${stats.losses.length === 1 ? "" : "s"}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-box-label">Avg Win / Loss</div>
+              <div class="stat-box-val">${fmtMoneyShort(stats.avgWin, true)} / ${fmtMoneyShort(stats.avgLoss, true)}</div>
+              <div class="stat-box-sub">Payoff ratio: ${payoffTxt}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-box-label">Net Realized</div>
+              <div class="stat-box-val ${stats.net >= 0 ? "pos-text" : "neg-text"}">${fmtMoney(stats.net, true)}</div>
+              <div class="stat-box-sub">Profit factor: ${pfTxt}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-box-label">Best Trade</div>
+              <div class="stat-box-val pos-text">${stats.best ? fmtMoney(stats.best.pnl, true) : "—"}</div>
+              <div class="stat-box-sub">${stats.best ? esc(stats.best.label + " (" + fmtPct(stats.best.pct) + ")") : "—"}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-box-label">Worst Trade</div>
+              <div class="stat-box-val neg-text">${stats.worst ? fmtMoney(stats.worst.pnl, true) : "—"}</div>
+              <div class="stat-box-sub">${stats.worst ? esc(stats.worst.label + " (" + fmtPct(stats.worst.pct) + ")") : "—"}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderLedger(acct) {
+        const allRows = [...(acct.openPositions || []), ...(acct.closedTrades || [])];
+        const q = state.search.trim().toLowerCase();
+
+        let filtered = allRows.filter((t) => {
+          if (state.filter === "win" && (t.status !== "closed" || t.pnl < 0)) return false;
+          if (state.filter === "loss" && (t.status !== "closed" || t.pnl >= 0)) return false;
+          if (state.filter === "open" && t.status !== "open") return false;
+          if (q) {
+            const hay = `${t.label} ${t.sym} ${t.close_d}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (state.sort === "best_usd") return b.pnl - a.pnl;
+          if (state.sort === "worst_usd") return a.pnl - b.pnl;
+          if (state.sort === "best_pct") return b.pct - a.pct;
+          if (state.sort === "worst_pct") return a.pct - b.pct;
+          if (state.sort === "largest") return b.buy - a.buy;
+          // newest
+          if (a.status === "open" && b.status !== "open") return -1;
+          if (b.status === "open" && a.status !== "open") return 1;
+          if (a.close_d !== b.close_d) return b.close_d.localeCompare(a.close_d);
+          return b.pnl - a.pnl;
+        });
+
+        el("ledgerSub").textContent = `${filtered.length} of ${allRows.length} 0DTE trade${allRows.length === 1 ? "" : "s"} shown`;
+
+        if (!filtered.length) {
+          el("ledgerBody").innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:26px">No matching 0DTE trades.</td></tr>`;
+          return;
+        }
+
+        el("ledgerBody").innerHTML = filtered
+          .map((t) => {
+            const badge =
+              t.status === "open"
+                ? `<span class="badge amber">Open</span>`
+                : t.pnl >= 0
+                  ? `<span class="badge pos">Win</span>`
+                  : `<span class="badge neg">Loss</span>`;
+            const cls = t.pnl >= 0 ? "pos-text" : "neg-text";
+            return `
+              <tr>
+                <td class="tabular">${esc(fmtDateLabel(t.close_d))}</td>
+                <td>
+                  <div class="sym-main">${esc(t.label)}</div>
+                  <div class="sym-code">${esc(t.sym)}</div>
+                </td>
+                <td>${badge}</td>
+                <td class="num tabular">${t.qty}</td>
+                <td class="num tabular">${fmtMoney(t.buy)}</td>
+                <td class="num tabular">${fmtMoney(t.sell)}</td>
+                <td class="num tabular ${cls}" style="font-weight:700">${fmtMoney(t.pnl, true)}</td>
+                <td class="num tabular ${cls}" style="font-weight:700">${fmtPct(t.pct)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      function render() {
+        hideTip();
+        const isLive = state.tab === "live";
+        const acct = isLive ? DASHBOARD_DATA.live : DASHBOARD_DATA.paper;
+        const stats = computeStats(acct.closedTrades || []);
+
+        el("tabLive").classList.toggle("active", isLive);
+        el("tabLive").setAttribute("aria-selected", String(isLive));
+        el("tabPaper").classList.toggle("active", !isLive);
+        el("tabPaper").setAttribute("aria-selected", String(!isLive));
+
+        el("scopeBadge").textContent = `${isLive ? "Live 0DTE" : "Paper 0DTE"} · Since ${fmtDateLabel(DASHBOARD_DATA.startDate)}`;
+        el("updatedSub").textContent = `Updated ${DASHBOARD_DATA.updatedAtEt} · Through ${fmtDateLabel(DASHBOARD_DATA.updatedDate)}, 2026`;
+        el("footerUpdated").textContent = `Last updated: ${DASHBOARD_DATA.updatedAtEt}`;
+
+        renderPills(acct, isLive);
+        renderKpis(acct, stats, isLive);
+        renderCumChart(acct, isLive);
+        renderDailyChart(acct);
+        renderWaterfall(acct);
+        renderBreakdown(acct, stats);
+        renderLedger(acct);
+      }
+
+      function bindControls() {
+        ["tabLive", "tabPaper"].forEach((id) => {
+          el(id).addEventListener("click", () => {
+            const next = el(id).getAttribute("data-tab");
+            if (state.tab === next) return;
+            state.tab = next;
+            if (location.hash !== "#" + next) {
+              history.replaceState(null, "", "#" + next);
+            }
+            render();
+          });
+        });
+
+        window.addEventListener("hashchange", () => {
+          const next = location.hash === "#paper" ? "paper" : "live";
+          if (state.tab !== next) {
+            state.tab = next;
+            render();
+          }
+        });
+
+        ["wfUsd", "wfPct"].forEach((id) => {
+          el(id).addEventListener("click", () => {
+            state.wfMode = el(id).getAttribute("data-wf");
+            el("wfUsd").classList.toggle("active", state.wfMode === "usd");
+            el("wfPct").classList.toggle("active", state.wfMode === "pct");
+            renderWaterfall(state.tab === "live" ? DASHBOARD_DATA.live : DASHBOARD_DATA.paper);
+          });
+        });
+
+        el("searchInput").addEventListener("input", (e) => {
+          state.search = e.target.value || "";
+          renderLedger(state.tab === "live" ? DASHBOARD_DATA.live : DASHBOARD_DATA.paper);
+        });
+
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.filter = btn.getAttribute("data-filter");
+            document.querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+            renderLedger(state.tab === "live" ? DASHBOARD_DATA.live : DASHBOARD_DATA.paper);
+          });
+        });
+
+        el("sortSelect").addEventListener("change", (e) => {
+          state.sort = e.target.value;
+          renderLedger(state.tab === "live" ? DASHBOARD_DATA.live : DASHBOARD_DATA.paper);
+        });
+      }
+
+      initTheme();
+      bindControls();
+      render();
+    })();
+  </script>
+</body>
+</html>
